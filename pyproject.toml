@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cosmos-ladder-maintenance"
+version = "0.1.0"
+description = "Secret-free, evidence-first ladder maintenance controller"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+cosmos-ladder-runner = "ladderctl.__main__:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]

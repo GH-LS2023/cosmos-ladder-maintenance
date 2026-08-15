@@ -6,7 +6,7 @@
     <string>com.cosmos.ladder.maintenance</string>
     <key>ProgramArguments</key>
     <array>
-        <string>/Users/CHANGE_ME/cosmos-ladder-maintenance/bin/cosmos-ladder-runner</string>
+        <string>/Users/CHANGE_ME/cosmos-ladder-maintenance/venv/bin/cosmos-ladder-runner</string>
         <string>--config</string>
         <string>/Users/CHANGE_ME/Library/Application Support/CosmosLadder/config/inventory.yaml</string>
     </array>
