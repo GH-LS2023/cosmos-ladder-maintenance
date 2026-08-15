@@ -4,6 +4,15 @@ from .contracts import CheckResult, EventState, RepairPolicy, Transition
 from .evidence import build_manifest
 from .probes import ProbeConfig, run_probe
 from .redaction import redact_data, redact_json, redact_text, sha256_text
+from .runner import (
+    CycleResult,
+    StateStore,
+    decode_runtime_state,
+    encode_runtime_state,
+    load_probe_configs,
+    run_cycle,
+    run_cycle_from_files,
+)
 from .state_machine import apply_check
 
 __all__ = [
@@ -15,6 +24,13 @@ __all__ = [
     "build_manifest",
     "ProbeConfig",
     "run_probe",
+    "CycleResult",
+    "StateStore",
+    "decode_runtime_state",
+    "encode_runtime_state",
+    "load_probe_configs",
+    "run_cycle",
+    "run_cycle_from_files",
     "redact_data",
     "redact_json",
     "redact_text",
