@@ -1,0 +1,45 @@
+# Local secrets and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.kdbx
+
+# Existing local artifacts that have not passed redaction review
+20260803-宇宙梯子管理文件.txt
+20260810-断连排查记录.md
+VPN长期维护入门与值班手册.md
+panel_diagnose.py
+
+# Runtime state, logs, evidence and backups
+logs/
+*.log
+evidence/inbox/*
+!evidence/inbox/.gitkeep
+evidence/redacted/*
+!evidence/redacted/.gitkeep
+evidence/closed/*
+!evidence/closed/.gitkeep
+data/runtime/
+backups/
+
+# Python and build output
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+dist/
+build/
+*.egg-info/
+
+# Editors and operating-system files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
