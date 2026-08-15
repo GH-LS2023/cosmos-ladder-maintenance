@@ -1,0 +1,6 @@
+{
+  "trusted_author": "GH-LS2023",
+  "base_branch": "main",
+  "head_prefix": "agent/",
+  "title_prefix": "[auto-review]"
+}

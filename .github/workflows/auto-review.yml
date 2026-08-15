@@ -1,0 +1,90 @@
+name: auto-review
+
+on:
+  workflow_run:
+    workflows:
+      - tests
+    types:
+      - completed
+
+# This workflow only submits a review. It never merges a pull request.
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  approve:
+    # The repository variable is intentionally absent/false by default.
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      vars.COSMOS_AUTO_REVIEW_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Approve eligible agent PR
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          POLICY_PATH: config/auto-review-policy.json
+        run: |
+          set -euo pipefail
+
+          # Read policy from the default branch. Do not check out or execute PR code.
+          policy_file="${RUNNER_TEMP}/auto-review-policy.json"
+          gh api \
+            "repos/${REPOSITORY}/contents/${POLICY_PATH}?ref=${DEFAULT_BRANCH}" \
+            --jq '.content' | tr -d '\n' | base64 --decode > "${policy_file}"
+
+          trusted_author="$(jq -er '.trusted_author' "${policy_file}")"
+          base_branch="$(jq -er '.base_branch' "${policy_file}")"
+          head_prefix="$(jq -er '.head_prefix' "${policy_file}")"
+          title_prefix="$(jq -er '.title_prefix' "${policy_file}")"
+
+          prs="$(gh api "repos/${REPOSITORY}/commits/${HEAD_SHA}/pulls")"
+          pr_number="$(printf '%s' "${prs}" | jq -r \
+            --arg sha "${HEAD_SHA}" \
+            --arg base "${base_branch}" \
+            '[.[] | select(.state == "open" and .base.ref == $base and .head.sha == $sha)][0].number // empty')"
+
+          if [[ -z "${pr_number}" ]]; then
+            echo "No open PR matches the successful test commit; nothing to review."
+            exit 0
+          fi
+
+          pr="$(gh api "repos/${REPOSITORY}/pulls/${pr_number}")"
+          author="$(printf '%s' "${pr}" | jq -r '.user.login')"
+          head_ref="$(printf '%s' "${pr}" | jq -r '.head.ref')"
+          head_repo="$(printf '%s' "${pr}" | jq -r '.head.repo.full_name // empty')"
+          title="$(printf '%s' "${pr}" | jq -r '.title')"
+          draft="$(printf '%s' "${pr}" | jq -r '.draft')"
+
+          if [[ "${author}" != "${trusted_author}" ]]; then
+            echo "PR author is not the configured trusted author; nothing to review."
+            exit 0
+          fi
+          if [[ "${head_repo}" != "${REPOSITORY}" ]]; then
+            echo "PR head is from a fork; nothing to review."
+            exit 0
+          fi
+          if [[ "${head_ref}" != "${head_prefix}"* ]]; then
+            echo "PR head does not use the configured agent prefix; nothing to review."
+            exit 0
+          fi
+          if [[ "${title}" != "${title_prefix}"* ]]; then
+            echo "PR title is not opted in to auto-review; nothing to review."
+            exit 0
+          fi
+          if [[ "${draft}" == "true" ]]; then
+            echo "PR is still a draft; nothing to review."
+            exit 0
+          fi
+
+          # GITHUB_TOKEN represents the repository's GitHub Actions App, not the
+          # PR author. Repository settings must explicitly allow approvals.
+          gh pr review "${pr_number}" \
+            --repo "${REPOSITORY}" \
+            --approve \
+            --body "Automated review after successful tests for ${HEAD_SHA}."
