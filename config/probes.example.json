@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "probes": [
+    {
+      "id": "vps-tcp-443",
+      "kind": "tcp",
+      "host": "CHANGE_ME",
+      "port": 443,
+      "timeout_seconds": 5,
+      "degraded_latency_ms": 800
+    },
+    {
+      "id": "public-health-endpoint",
+      "kind": "http",
+      "url": "https://CHANGE_ME.invalid/health",
+      "timeout_seconds": 8,
+      "expected_statuses": [200],
+      "degraded_latency_ms": 1200
+    }
+  ]
+}
