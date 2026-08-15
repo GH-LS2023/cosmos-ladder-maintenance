@@ -1,2 +1,42 @@
 # cosmos-ladder-maintenance
-Private engineering repository for long-term ladder maintenance, monitoring, repair runbooks, and deployment
+
+公司自托管代理服务的长期维护工程。
+
+本仓库只保存可审计的代码、策略、Runbook、部署模板和脱敏文档，不保存真实密码、订阅链接、UUID、私钥、二维码、原始日志或生产数据库。
+
+## 目标
+
+- Windows 本机完成开发、测试和模拟故障；
+- Mac mini 作为 24×7 维护控制面，负责探针、事件状态、告警、备份和受限维修；
+- VPS 继续承载实际的 Xray/3x-ui 服务；
+- Codex 在收到事件证据后协助诊断和执行允许的 Runbook；
+- 正常时静默运行，只有需要人工决策时才通知。
+
+## 当前阶段
+
+项目处于工程骨架建设阶段。第一阶段只实现契约、只读检查、证据包和测试；在凭据隔离、备份恢复和只读观察完成前，不启用生产自动修复。
+
+## 目录约定
+
+```text
+src/                 核心 CLI 与平台适配器
+schemas/             JSON 数据契约
+policies/            阈值、状态机和修复策略
+runbooks/            可审计的受限修复流程
+deploy/              macOS launchd、Linux systemd 和权限模板
+tests/               单元测试、模拟器和故障演练
+docs/                架构、实施计划和安全边界
+evidence/            本地事件证据；默认不进入 Git
+```
+
+## 安全规则
+
+1. 生产秘密只能通过外部秘密存储或运行环境注入；
+2. 不执行来源不明的一键安装脚本；
+3. 模型不能直接获得任意 root Shell；
+4. 任何修复都必须先采集证据、备份、单次变更和验证；
+5. 涉及 SSH、Firewall、密钥、协议秘密、客户端批量变更或疑似入侵时必须停在人工门禁。
+
+## 开发入口
+
+开发命令和版本化实现会随着第一批工程 PR 一起补齐。当前工作区中已有的历史手册、诊断脚本和管理文件均按本地遗留资料处理，尚未发布到仓库。

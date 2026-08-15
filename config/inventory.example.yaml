@@ -1,0 +1,38 @@
+# Safe inventory template. Values are placeholders or secret references only.
+schema_version: 1
+environment: example
+
+control_plane:
+  name: mac-mini-maintenance-runner
+  platform: macos
+  scheduler: launchd
+  secret_refs:
+    - secret://maintenance/ssh-key
+    - secret://maintenance/alert-webhook
+
+targets:
+  - id: vps-primary
+    role: production-proxy
+    platform: linux
+    scheduler: systemd
+    access:
+      method: restricted-ssh-wrapper
+      host_ref: secret://maintenance/vps-host
+      user: maintenance
+      key_ref: secret://maintenance/ssh-key
+    services:
+      - xray
+      - x-ui
+    public_checks:
+      - tcp:443
+      - https:subscription-endpoint
+
+test_client:
+  id: synthetic-client
+  credentials_ref: secret://maintenance/synthetic-client
+  profile_path: ./config/test-profile.example.yaml
+
+backup:
+  provider: restic
+  repository_ref: secret://maintenance/restic-repository
+  password_ref: secret://maintenance/restic-password
