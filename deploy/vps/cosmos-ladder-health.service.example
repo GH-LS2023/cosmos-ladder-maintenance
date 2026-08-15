@@ -1,0 +1,19 @@
+[Unit]
+Description=Cosmos Ladder restricted health check
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=maintenance
+Group=maintenance
+ExecStart=/usr/local/libexec/cosmos-ladder-vps-check --config /etc/cosmos-ladder/inventory.yaml
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/cosmos-ladder /var/log/cosmos-ladder
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

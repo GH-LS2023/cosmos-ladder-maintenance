@@ -1,6 +1,8 @@
 """Core contracts for the unattended ladder maintenance controller."""
 
 from .contracts import CheckResult, EventState, RepairPolicy, Transition
+from .evidence import build_manifest
+from .redaction import redact_data, redact_json, redact_text, sha256_text
 from .state_machine import apply_check
 
 __all__ = [
@@ -9,4 +11,9 @@ __all__ = [
     "RepairPolicy",
     "Transition",
     "apply_check",
+    "build_manifest",
+    "redact_data",
+    "redact_json",
+    "redact_text",
+    "sha256_text",
 ]
