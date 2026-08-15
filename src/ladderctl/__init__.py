@@ -4,6 +4,14 @@ from .contracts import CheckResult, EventState, RepairPolicy, Transition
 from .evidence import build_manifest
 from .probes import ProbeConfig, run_probe
 from .redaction import redact_data, redact_json, redact_text, sha256_text
+from .repair import (
+    RepairBlocked,
+    RepairOutcome,
+    RepairRegistry,
+    RepairRequest,
+    build_repair_request,
+    execute_repair,
+)
 from .runner import (
     CycleResult,
     StateStore,
@@ -35,4 +43,10 @@ __all__ = [
     "redact_json",
     "redact_text",
     "sha256_text",
+    "RepairBlocked",
+    "RepairOutcome",
+    "RepairRegistry",
+    "RepairRequest",
+    "build_repair_request",
+    "execute_repair",
 ]
