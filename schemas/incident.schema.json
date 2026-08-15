@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/GH-LS2023/cosmos-ladder-maintenance/schemas/incident.schema.json",
+  "title": "Ladder maintenance incident",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "incident_id",
+    "target",
+    "severity",
+    "state",
+    "opened_at",
+    "updated_at",
+    "trigger",
+    "evidence_refs",
+    "repair_attempts"
+  ],
+  "properties": {
+    "incident_id": {"type": "string", "pattern": "^INC-[A-Za-z0-9_-]+$"},
+    "target": {"type": "string", "minLength": 1},
+    "severity": {"enum": ["warning", "critical"]},
+    "state": {
+      "enum": [
+        "down_candidate",
+        "down_confirmed",
+        "repairing",
+        "recovered",
+        "escalated",
+        "muted"
+      ]
+    },
+    "opened_at": {"type": "string", "format": "date-time"},
+    "updated_at": {"type": "string", "format": "date-time"},
+    "trigger": {"type": "string", "minLength": 1},
+    "evidence_refs": {
+      "type": "array",
+      "items": {"type": "string"}
+    },
+    "repair_attempts": {"type": "integer", "minimum": 0},
+    "resolution": {"type": ["string", "null"]}
+  }
+}
