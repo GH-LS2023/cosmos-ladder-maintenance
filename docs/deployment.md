@@ -11,9 +11,9 @@
 
 ## Mac mini 控制面
 
-- 使用 `launchd` 管理单一常驻 runner，模板见 `deploy/mac-mini/`；
+- 使用 `launchd` 按 `RunAtLoad + StartInterval` 调度单轮 runner，模板见 `deploy/mac-mini/`；
 - runner、配置、运行态、日志、证据和备份分置于独立目录，均不放在 Git checkout 内；
-- `KeepAlive` 只负责拉起控制面，重复失败由 runner 自己熔断并发出通知；
+- one-shot runner 不使用 `KeepAlive`，避免“执行一轮即退出”与常驻拉起组合成忙循环；重复失败由 runner 自己熔断并发出通知；
 - 生产密钥通过 macOS Keychain 或受控环境注入，禁止写入 plist、YAML、日志和进程参数；
 - Mac mini 自身必须有外部 heartbeat，避免“控制面本身挂了却没有告警”。
 
