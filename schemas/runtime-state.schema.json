@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/GH-LS2023/cosmos-ladder-maintenance/schemas/runtime-state.schema.json",
+  "title": "Ladder maintenance runtime state",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "updated_at", "targets"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "updated_at": {"type": "string", "format": "date-time"},
+    "targets": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "state",
+          "consecutive_failures",
+          "consecutive_successes",
+          "auto_repairs"
+        ],
+        "properties": {
+          "state": {
+            "enum": [
+              "up",
+              "down_candidate",
+              "down_confirmed",
+              "repairing",
+              "recovered",
+              "escalated",
+              "muted"
+            ]
+          },
+          "consecutive_failures": {"type": "integer", "minimum": 0},
+          "consecutive_successes": {"type": "integer", "minimum": 0},
+          "auto_repairs": {"type": "integer", "minimum": 0},
+          "first_failure_at": {"type": ["string", "null"], "format": "date-time"},
+          "last_transition_at": {"type": ["string", "null"], "format": "date-time"},
+          "cooldown_until": {"type": ["string", "null"], "format": "date-time"},
+          "incident_id": {"type": ["string", "null"]}
+        }
+      }
+    }
+  }
+}
