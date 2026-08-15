@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/GH-LS2023/cosmos-ladder-maintenance/schemas/repair-request.schema.json",
+  "title": "Allowlisted ladder repair request",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "incident_id",
+    "target",
+    "service",
+    "action",
+    "created_at",
+    "backup_verified"
+  ],
+  "properties": {
+    "incident_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$"},
+    "target": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$"},
+    "service": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$"},
+    "action": {"const": "restart_service"},
+    "created_at": {"type": "string", "format": "date-time"},
+    "backup_verified": {"const": true}
+  }
+}
