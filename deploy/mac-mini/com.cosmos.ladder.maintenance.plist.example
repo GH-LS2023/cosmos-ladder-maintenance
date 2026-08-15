@@ -14,8 +14,8 @@
     <string>/Users/CHANGE_ME/Library/Application Support/CosmosLadder</string>
     <key>RunAtLoad</key>
     <true/>
-    <key>KeepAlive</key>
-    <true/>
+    <key>StartInterval</key>
+    <integer>60</integer>
     <key>ThrottleInterval</key>
     <integer>30</integer>
     <key>ProcessType</key>
