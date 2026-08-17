@@ -14,11 +14,9 @@ permissions:
 
 jobs:
   approve:
-    # The repository variable is intentionally absent/false by default.
-    if: >-
-      github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.conclusion == 'success' &&
-      vars.COSMOS_AUTO_REVIEW_ENABLED == 'true'
+    # Start the job for every completed tests run so that rejected events leave
+    # an explicit, inspectable reason in the job log. The guards below still
+    # make this workflow a no-op unless every opt-in condition is satisfied.
     runs-on: ubuntu-latest
     steps:
       - name: Approve eligible agent PR
@@ -28,9 +26,26 @@ jobs:
           REPOSITORY: ${{ github.repository }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          AUTO_REVIEW_ENABLED: ${{ vars.COSMOS_AUTO_REVIEW_ENABLED }}
           POLICY_PATH: config/auto-review-policy.json
         run: |
           set -euo pipefail
+
+          upstream_event="$(jq -r '.workflow_run.event // empty' "${GITHUB_EVENT_PATH}")"
+          upstream_conclusion="$(jq -r '.workflow_run.conclusion // empty' "${GITHUB_EVENT_PATH}")"
+
+          if [[ "${upstream_event}" != "pull_request" ]]; then
+            echo "Upstream tests event is '${upstream_event:-<empty>}'; nothing to review."
+            exit 0
+          fi
+          if [[ "${upstream_conclusion}" != "success" ]]; then
+            echo "Upstream tests conclusion is '${upstream_conclusion:-<empty>}'; nothing to review."
+            exit 0
+          fi
+          if [[ "${AUTO_REVIEW_ENABLED}" != "true" ]]; then
+            echo "COSMOS_AUTO_REVIEW_ENABLED is not true; nothing to review."
+            exit 0
+          fi
 
           # Read policy from the default branch. Do not check out or execute PR code.
           policy_file="${RUNNER_TEMP}/auto-review-policy.json"

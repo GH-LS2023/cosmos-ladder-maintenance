@@ -17,9 +17,10 @@ GitHub Actions App 提交 APPROVE
 ```
 
 工作流文件是 `.github/workflows/auto-review.yml`，策略文件是
-`config/auto-review-policy.json`。工作流使用 `workflow_run`，从默认分支读取
-策略，不 checkout 或执行 PR 分支代码；这是为了避免把有写权限的 token 暴露给
-不受信任的 PR 内容。
+`config/auto-review-policy.json`。工作流使用 `workflow_run`，任务会先启动并在
+日志中记录上游事件、测试结论和启用开关的跳过原因，再决定是否继续；从默认分支
+读取策略，不 checkout 或执行 PR 分支代码。这是为了避免把有写权限的 token 暴露给
+不受信任的 PR 内容，同时保留可审计的门禁证据。
 
 ## 一次性启用
 
