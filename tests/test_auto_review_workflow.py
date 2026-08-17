@@ -26,8 +26,12 @@ class AutoReviewWorkflowTests(unittest.TestCase):
         self.assertIn("workflow_run:", self.workflow)
         self.assertIn("workflows:", self.workflow)
         self.assertIn("- tests", self.workflow)
-        self.assertIn("conclusion == 'success'", self.workflow)
-        self.assertIn("vars.COSMOS_AUTO_REVIEW_ENABLED == 'true'", self.workflow)
+        self.assertIn("GITHUB_EVENT_PATH", self.workflow)
+        self.assertIn('upstream_event}" != "pull_request"', self.workflow)
+        self.assertIn('upstream_conclusion}" != "success"', self.workflow)
+        self.assertIn('AUTO_REVIEW_ENABLED}" != "true"', self.workflow)
+        self.assertIn("AUTO_REVIEW_ENABLED: ${{ vars.COSMOS_AUTO_REVIEW_ENABLED }}", self.workflow)
+        self.assertNotIn("if: >-", self.workflow)
         self.assertIn("HEAD_SHA", self.workflow)
 
     def test_workflow_has_write_review_only_and_no_untrusted_checkout(self):
