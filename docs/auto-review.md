@@ -60,6 +60,9 @@ Actions 批准 PR，工作流会在提交 review 时失败，而不会降级为�
 该 PR 的 Reviews 页面是否出现 GitHub Actions App 提交的 `APPROVED`；不能把
 作者账号留下的 `COMMENT` 当作自动审批证据。
 
+本次验证只补充这份记录，不修改运行时代码或部署配置；验证 PR 保持 open，作为
+自动审批链的长期审计样本。
+
 ## 停用与回滚
 
 - 将仓库变量 `COSMOS_AUTO_REVIEW_ENABLED` 改为 `false` 或删除即可停用；
