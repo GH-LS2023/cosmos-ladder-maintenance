@@ -48,9 +48,23 @@
 
 当前仓库为私有仓库，官方 artifact attestation 受 GitHub 套餐限制，默认关闭；无论该可选能力是否启用，Release 都会生成和发布可离线复核的 provenance 与校验和。
 
+## PR #16 自动合并 E2E 证据
+
+- PR：<https://github.com/GH-LS2023/cosmos-ladder-maintenance/pull/16>
+- 最终 head：`dcc9d001bc78d11a0915f46955904fb41915fe87`
+- `tests` run：`32267403741`（run #47），结论 `success`
+- 自动审查：`github-actions` 对同一最终 head 提交 `APPROVED`
+- `auto-review` run：`32267429623`，结论 `success`；日志确认 `COSMOS_AUTO_MERGE_ENABLED=true`
+- 工作流日志终态：`Merged PR 16 at 8cbd419207fa9ed49bb2145d3f7c935ce5aa8959.`
+- GitHub PR API：`state=MERGED`，merge commit 与日志一致
+- 刷新远端后，merge commit 可从 `origin/main` 到达，且 PR 最终 tree 与 `origin/main` 无差异
+- 自动合并后的完整本地回归：53/53 通过
+
+该样本完整覆盖测试、精确 SHA 审批、二次门禁、非管理员 squash merge、PR API 终态、`main` 可达性和合并后回归，因此自动合并闭环已验证。
+
 ## 自动合并 E2E 验收合同
 
-更新本节的独立纯文档 PR #16 是权限修复进入默认分支后的第一条真实 E2E 样本。验收必须同时证明：
+PR #16 是权限修复进入默认分支后的第一条真实 E2E 样本。验收必须同时证明：
 
 1. `COSMOS_AUTO_REVIEW_ENABLED=true` 与 `COSMOS_AUTO_MERGE_ENABLED=true`；
 2. `tests` 针对该 PR 的最终 head SHA 成功；
