@@ -31,7 +31,7 @@ API 复核 merged=true 和 merge_commit_sha
 1. `COSMOS_AUTO_REVIEW_ENABLED=true`：仅自动审批，先用验证 PR 确认真实 `APPROVED`。
 2. `COSMOS_AUTO_MERGE_ENABLED=true`：审批后允许受控 squash merge。
 
-使用仓库 `GITHUB_TOKEN`，不需要作者 PAT。自动合并需要 workflow 的 `contents: write`，自动审查需要 `pull-requests: write`。仓库规则集仍应要求 `tests` 成功并限制 `main`；工作流不会绕过规则集。
+使用仓库 `GITHUB_TOKEN`，不需要作者 PAT。自动合并需要 workflow 的 `contents: write`，自动审查需要 `pull-requests: write`，二次核验上游测试 run 需要最小的 `actions: read`。仓库规则集仍应要求 `tests` 成功并限制 `main`；工作流不会绕过规则集。
 
 ## 端到端验证
 
