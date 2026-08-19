@@ -45,6 +45,11 @@ API 复核 merged=true 和 merge_commit_sha
 
 只看到 workflow 绿色、PR closed 或 HTTP 200 都不等于闭环完成。
 
+本次验证只补充这份记录，不修改运行时代码或部署配置；验证 PR 保持 open，作为
+自动审批链的长期审计样本。
+
+验证前已复核仓库变量 `COSMOS_AUTO_REVIEW_ENABLED` 的值为 `true`。
+
 ## 停用与回滚
 
 - 紧急停合并：把 `COSMOS_AUTO_MERGE_ENABLED` 改为 `false` 或删除；自动审查仍可保留。
