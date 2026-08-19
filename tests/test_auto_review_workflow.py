@@ -37,6 +37,7 @@ class AutoReviewWorkflowTests(unittest.TestCase):
             self.assertIn(marker, self.workflow)
 
     def test_workflow_uses_trusted_default_branch_policy_only(self):
+        self.assertIn("actions: read", self.workflow)
         self.assertIn("pull-requests: write", self.workflow)
         self.assertIn("contents: write", self.workflow)
         self.assertNotIn("pull_request_target", self.workflow)
