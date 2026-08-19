@@ -14,7 +14,7 @@
 
 ## 当前阶段
 
-项目处于工程骨架建设阶段。第一阶段只实现契约、只读检查、证据包和测试；在凭据隔离、备份恢复和只读观察完成前，不启用生产自动修复。
+当前稳定开发版本为 **6.0.0**。运行面已具备可恢复 cycle、多视角故障共识和幂等通知 outbox；交付面已具备受控自动合并、版本一致性校验、归档校验和与 provenance 发布契约。在外部来源独立性、生产备份恢复演练和只读观察完成前，仍不启用生产自动修复。版本演进见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 目录约定
 
@@ -39,8 +39,8 @@ evidence/            本地事件证据；默认不进入 Git
 
 ## 开发入口
 
-开发命令和版本化实现会随着第一批工程 PR 一起补齐。当前工作区中已有的历史手册、诊断脚本和管理文件均按本地遗留资料处理，尚未发布到仓库。
+运行时可靠性见 [docs/v4-resilient-runtime.md](docs/v4-resilient-runtime.md)，多视角共识与静默告警见 [docs/v5-consensus-alerting.md](docs/v5-consensus-alerting.md)，交付与发布见 [docs/v6-delivery-release.md](docs/v6-delivery-release.md)。当前工作区中已有的历史手册、诊断脚本和管理文件均按本地遗留资料处理，尚未发布到仓库。
 
 ## PR 自动审查
 
-自动化 PR 的审批流程和安全门槛见 [docs/auto-review.md](docs/auto-review.md)。默认关闭；启用后只对通过测试、来自本仓库 `agent/` 分支且显式使用 `[auto-review]` 标题前缀的 PR 提交真实 `APPROVE`，不会自动合并。
+自动化 PR 的审批与受控合并门槛见 [docs/auto-review.md](docs/auto-review.md)。审查和合并默认分别关闭；只有通过测试、来自本仓库 `agent/` 分支且显式使用 `[auto-review]` 标题前缀的 PR 才可进入审批，合并还会二次复核同一 head SHA 并固定使用 squash。

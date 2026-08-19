@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/GH-LS2023/cosmos-ladder-maintenance/schemas/notification-event.schema.json",
+  "title": "Secret-free maintenance notification event",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "event_id",
+    "target",
+    "observed_at",
+    "severity",
+    "state",
+    "reason",
+    "incident_id"
+  ],
+  "properties": {
+    "event_id": {"type": "string", "pattern": "^NOT-[a-f0-9]{20}$"},
+    "target": {"type": "string", "minLength": 1},
+    "observed_at": {"type": "string", "format": "date-time"},
+    "severity": {"enum": ["info", "warning", "critical"]},
+    "state": {
+      "enum": [
+        "up",
+        "down_candidate",
+        "down_confirmed",
+        "repairing",
+        "recovered",
+        "escalated",
+        "muted"
+      ]
+    },
+    "reason": {"type": "string", "minLength": 1},
+    "incident_id": {"type": ["string", "null"]}
+  }
+}
