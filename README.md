@@ -14,7 +14,7 @@
 
 ## 当前阶段
 
-当前稳定开发版本为 **4.0.0**。cycle runner 已具备独占租约、原子状态、已验证备份恢复和脱敏审计 journal；在凭据隔离、生产备份恢复演练和只读观察完成前，仍不启用生产自动修复。版本演进见 [CHANGELOG.md](CHANGELOG.md)。
+当前稳定开发版本为 **5.0.0**。在 v4 可恢复运行时之上，runner 已支持按服务聚合的多视角故障共识，以及只记录决策事件的幂等通知 outbox；在外部来源独立性、生产备份恢复演练和只读观察完成前，仍不启用生产自动修复。版本演进见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 目录约定
 
@@ -39,7 +39,7 @@ evidence/            本地事件证据；默认不进入 Git
 
 ## 开发入口
 
-运行时可靠性和开发命令见 [docs/v4-resilient-runtime.md](docs/v4-resilient-runtime.md)。当前工作区中已有的历史手册、诊断脚本和管理文件均按本地遗留资料处理，尚未发布到仓库。
+运行时可靠性见 [docs/v4-resilient-runtime.md](docs/v4-resilient-runtime.md)，多视角共识与静默告警见 [docs/v5-consensus-alerting.md](docs/v5-consensus-alerting.md)。当前工作区中已有的历史手册、诊断脚本和管理文件均按本地遗留资料处理，尚未发布到仓库。
 
 ## PR 自动审查
 

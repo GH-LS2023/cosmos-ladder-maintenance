@@ -5,6 +5,7 @@ commands, edits firewall rules, or handles credentials.  A later runner may
 execute only the explicit ``repair`` action after applying its own allowlist.
 """
 
+import hashlib
 from datetime import datetime, timedelta
 from dataclasses import replace
 from typing import Optional
@@ -41,12 +42,29 @@ def _on_up(
             consecutive_failures=0,
             consecutive_successes=0,
             first_failure_at=None,
+            incident_id=None,
+            auto_repairs=0,
+            cooldown_until=None,
             last_transition_at=(
                 result.observed_at if state.state == "down_candidate" else state.last_transition_at
             ),
         )
         reason = "healthy_probe" if state.state == "up" else "candidate_cleared"
         return Transition(state=next_state, action="observe", reason=reason)
+
+    if state.state == "recovered":
+        next_state = replace(
+            state,
+            state="up",
+            consecutive_failures=0,
+            consecutive_successes=0,
+            auto_repairs=0,
+            first_failure_at=None,
+            cooldown_until=None,
+            incident_id=None,
+            last_transition_at=result.observed_at,
+        )
+        return Transition(state=next_state, action="observe", reason="recovery_settled")
 
     successes = state.consecutive_successes + 1
     if successes >= policy.recovery_threshold:
@@ -82,12 +100,16 @@ def _on_up(
 def _on_degraded(state: EventState, result: CheckResult) -> Transition:
     """Record a warning without treating it as authorization for repair."""
 
-    if state.state in {"up", "recovered"}:
+    if state.state in {"up", "down_candidate", "recovered"}:
         next_state = replace(
             state,
             state="up",
             consecutive_failures=0,
             consecutive_successes=0,
+            auto_repairs=0,
+            first_failure_at=None,
+            cooldown_until=None,
+            incident_id=None,
         )
     else:
         next_state = replace(state, consecutive_successes=0)
@@ -108,11 +130,13 @@ def _on_down(
 
     failures = state.consecutive_failures + 1
     first_failure_at = state.first_failure_at or result.observed_at
+    incident_id = state.incident_id or _incident_id(result.target, first_failure_at)
     base = replace(
         state,
         consecutive_failures=failures,
         consecutive_successes=0,
         first_failure_at=first_failure_at,
+        incident_id=incident_id,
     )
 
     if state.state in {"up", "recovered"}:
@@ -201,3 +225,8 @@ def _add_seconds(timestamp: str, seconds: int) -> Optional[str]:
     if parsed is None:
         return None
     return (parsed + timedelta(seconds=seconds)).isoformat()
+
+
+def _incident_id(target: str, first_failure_at: str) -> str:
+    digest = hashlib.sha256(f"{target}|{first_failure_at}".encode("utf-8")).hexdigest()[:16]
+    return f"INC-{digest}"

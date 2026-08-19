@@ -11,13 +11,15 @@ import os
 import time
 import uuid
 from contextlib import contextmanager
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 from dataclasses import replace as dataclass_replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Dict, Iterator, Mapping, Optional, Sequence, Tuple, Union
 
+from .aggregation import ConsensusPolicy, aggregate_observations
 from .contracts import CheckResult, EventState, RepairPolicy, Transition
+from .notifications import NotificationOutbox, build_notifications
 from .probes import ProbeConfig, run_probe
 from .redaction import redact_data
 from .state_machine import apply_check
@@ -48,6 +50,7 @@ class CycleResult:
     observations: Mapping[str, CheckResult]
     transitions: Mapping[str, Transition]
     states: Mapping[str, EventState]
+    assessments: Mapping[str, CheckResult] = field(default_factory=dict)
     state_recovered_from_backup: bool = False
 
     def to_dict(self) -> Dict:
@@ -60,6 +63,10 @@ class CycleResult:
             "transitions": {
                 target: transition.to_dict()
                 for target, transition in sorted(self.transitions.items())
+            },
+            "assessments": {
+                target: redact_data(result.to_dict())
+                for target, result in sorted(self.assessments.items())
             },
             "runtime": {
                 "state_recovered_from_backup": self.state_recovered_from_backup,
@@ -312,13 +319,12 @@ def run_cycle(
     *,
     probe_runner: ProbeFunction = run_probe,
     observed_at: Optional[str] = None,
+    consensus_policy: Optional[ConsensusPolicy] = None,
 ) -> CycleResult:
     """Run one cycle and return decisions without executing repairs."""
 
     timestamp = observed_at or utc_now()
     observations = {}
-    transitions = {}
-    next_states = dict(previous_states)
 
     for config in configs:
         try:
@@ -333,17 +339,33 @@ def run_cycle(
                 error_class="probe_internal_error",
                 details={"probe_kind": config.kind},
             )
-        state = next_states.get(config.id, EventState())
-        transition = apply_check(state, result, policy)
         observations[config.id] = result
-        transitions[config.id] = transition
-        next_states[config.id] = transition.state
+
+    assessments = (
+        aggregate_observations(
+            configs,
+            observations,
+            consensus_policy,
+            observed_at=timestamp,
+        )
+        if consensus_policy is not None
+        else {}
+    )
+    decisions = assessments or observations
+    transitions = {}
+    next_states = {}
+    for target, result in decisions.items():
+        state = previous_states.get(target, EventState())
+        transition = apply_check(state, result, policy)
+        transitions[target] = transition
+        next_states[target] = transition.state
 
     return CycleResult(
         observed_at=timestamp,
         observations=observations,
         transitions=transitions,
         states=next_states,
+        assessments=assessments,
     )
 
 
@@ -355,8 +377,10 @@ def run_cycle_from_files(
     probe_runner: ProbeFunction = run_probe,
     observed_at: Optional[str] = None,
     journal_path: Optional[PathLike] = None,
+    notification_outbox_path: Optional[PathLike] = None,
     lock_timeout_seconds: float = 0,
     stale_lock_seconds: float = 900,
+    consensus_policy: Optional[ConsensusPolicy] = None,
 ) -> CycleResult:
     """Run one leased cycle, durably persist state, and optionally journal it."""
 
@@ -373,11 +397,16 @@ def run_cycle_from_files(
             policy,
             probe_runner=probe_runner,
             observed_at=observed_at,
+            consensus_policy=consensus_policy,
         )
         result = dataclass_replace(
             result,
             state_recovered_from_backup=store.recovered_from_backup,
         )
+        if notification_outbox_path is not None:
+            NotificationOutbox(notification_outbox_path).append_new(
+                build_notifications(result)
+            )
         store.write(result.states, result.observed_at)
         if journal_path is not None:
             CycleJournal(journal_path).append(result)

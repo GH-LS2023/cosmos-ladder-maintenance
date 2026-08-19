@@ -34,10 +34,22 @@ class ProbeConfig:
     url: Optional[str] = None
     expected_statuses: Tuple[int, ...] = (200,)
     degraded_latency_ms: Optional[float] = None
+    service: Optional[str] = None
+    vantage: str = "local"
 
     def __post_init__(self) -> None:
-        if not self.id.strip():
+        if not isinstance(self.id, str) or not self.id.strip():
             raise ValueError("probe id must not be empty")
+        if self.service is not None and (
+            not isinstance(self.service, str) or not self.service.strip()
+        ):
+            raise ValueError("probe service must not be empty")
+        if not isinstance(self.vantage, str) or self.vantage not in {
+            "local",
+            "external",
+            "control",
+        }:
+            raise ValueError("probe vantage must be local, external, or control")
         if self.kind not in {"tcp", "http"}:
             raise ValueError("probe kind must be tcp or http")
         if self.timeout_seconds <= 0 or self.timeout_seconds > 60:
