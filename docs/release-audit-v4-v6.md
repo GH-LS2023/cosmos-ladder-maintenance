@@ -23,6 +23,20 @@
 
 之所以把这次合并标记为 bootstrap，是因为 PR #14 中的新自动合并代码在进入默认分支前不能执行自身。后续必须使用独立低风险 PR 验证真实自动合并。
 
+## PR #15 权限修复 bootstrap 证据
+
+- PR：<https://github.com/GH-LS2023/cosmos-ladder-maintenance/pull/15>
+- 初始文档提交：`b14290642747a0953227a7e9f1b7970683e7774a`
+- 初始 `tests` run：`32264471388`，结论 `success`；`github-actions` 对同一 SHA 提交 `APPROVED`
+- 初次自动合并 run：`32266961637`，在审批后以 HTTP 403 拒绝继续，因为二次读取 Actions run 缺少最小 `actions: read` 权限；PR 保持未合并
+- 修复提交：`269fb6072a81c9c9acc834771bf6eff5cc861709`，只增加 `actions: read`，并同步测试与权限文档
+- 修复后本地测试：53/53；远端 `tests` run：`32267171165`，结论 `success`；`github-actions` 对修复 SHA 提交 `APPROVED`
+- 修复后的旧默认分支工作流 run：`32267196413`，仍按旧权限失败；这是 `workflow_run` 从默认分支取工作流定义的预期 bootstrap 边界
+- 受精确 head SHA 约束、未使用 `--admin` 的 bootstrap squash merge：`ec6a61214bc57e7df46d672b4c11744da9e50d23`
+- 刷新远端后，merge commit 可从 `origin/main` 到达，且 PR 最终 tree 与 `origin/main` 无差异
+
+该 bootstrap 只把权限修复带入默认分支，不能作为自动合并成功证据。下一条独立纯文档 PR 才是修复后工作流的首个完整 E2E 样本。
+
 ## v6.0.0 Release 证据
 
 - Tag：`v6.0.0`，指向并可从 `main` 到达的提交 `11226b89538feabcd5cfe400ff46987eba2f6694`
@@ -36,7 +50,7 @@
 
 ## 自动合并 E2E 验收合同
 
-本文件所在的纯文档 PR 是新自动合并链的第一条 E2E 样本。验收必须同时证明：
+更新本节的独立纯文档 PR #16 是权限修复进入默认分支后的第一条真实 E2E 样本。验收必须同时证明：
 
 1. `COSMOS_AUTO_REVIEW_ENABLED=true` 与 `COSMOS_AUTO_MERGE_ENABLED=true`；
 2. `tests` 针对该 PR 的最终 head SHA 成功；
