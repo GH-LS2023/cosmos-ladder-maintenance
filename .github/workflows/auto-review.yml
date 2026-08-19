@@ -7,13 +7,16 @@ on:
     types:
       - completed
 
-# This workflow only submits a review. It never merges a pull request.
 permissions:
-  contents: read
+  contents: write
   pull-requests: write
 
+concurrency:
+  group: auto-delivery-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
 jobs:
-  approve:
+  approve-and-merge:
     # Start the job for every completed tests run so that rejected events leave
     # an explicit, inspectable reason in the job log. The guards below still
     # make this workflow a no-op unless every opt-in condition is satisfied.
@@ -26,7 +29,9 @@ jobs:
           REPOSITORY: ${{ github.repository }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          UPSTREAM_RUN_ID: ${{ github.event.workflow_run.id }}
           AUTO_REVIEW_ENABLED: ${{ vars.COSMOS_AUTO_REVIEW_ENABLED }}
+          AUTO_MERGE_ENABLED: ${{ vars.COSMOS_AUTO_MERGE_ENABLED }}
           POLICY_PATH: config/auto-review-policy.json
         run: |
           set -euo pipefail
@@ -57,6 +62,12 @@ jobs:
           base_branch="$(jq -er '.base_branch' "${policy_file}")"
           head_prefix="$(jq -er '.head_prefix' "${policy_file}")"
           title_prefix="$(jq -er '.title_prefix' "${policy_file}")"
+          merge_method="$(jq -er '.merge_method' "${policy_file}")"
+
+          if [[ "${merge_method}" != "squash" ]]; then
+            echo "Policy merge_method must remain squash."
+            exit 1
+          fi
 
           prs="$(gh api "repos/${REPOSITORY}/commits/${HEAD_SHA}/pulls")"
           pr_number="$(printf '%s' "${prs}" | jq -r \
@@ -103,3 +114,84 @@ jobs:
             --repo "${REPOSITORY}" \
             --approve \
             --body "Automated review after successful tests for ${HEAD_SHA}."
+
+          if [[ "${AUTO_MERGE_ENABLED}" != "true" ]]; then
+            echo "COSMOS_AUTO_MERGE_ENABLED is not true; review recorded without merge."
+            exit 0
+          fi
+
+          # Re-read both the trusted upstream run and the live PR. Approval is
+          # not authority to merge a changed head or a PR whose gates drifted.
+          upstream_run="$(gh api "repos/${REPOSITORY}/actions/runs/${UPSTREAM_RUN_ID}")"
+          verified_event="$(printf '%s' "${upstream_run}" | jq -r '.event')"
+          verified_conclusion="$(printf '%s' "${upstream_run}" | jq -r '.conclusion')"
+          verified_sha="$(printf '%s' "${upstream_run}" | jq -r '.head_sha')"
+          if [[ "${verified_event}" != "pull_request" || "${verified_conclusion}" != "success" || "${verified_sha}" != "${HEAD_SHA}" ]]; then
+            echo "Upstream test run no longer matches the approved commit; refusing merge."
+            exit 1
+          fi
+
+          pr_after_review="$(gh api "repos/${REPOSITORY}/pulls/${pr_number}")"
+          current_state="$(printf '%s' "${pr_after_review}" | jq -r '.state')"
+          current_author="$(printf '%s' "${pr_after_review}" | jq -r '.user.login')"
+          current_base="$(printf '%s' "${pr_after_review}" | jq -r '.base.ref')"
+          current_head_ref="$(printf '%s' "${pr_after_review}" | jq -r '.head.ref')"
+          current_head_repo="$(printf '%s' "${pr_after_review}" | jq -r '.head.repo.full_name // empty')"
+          current_head_sha="$(printf '%s' "${pr_after_review}" | jq -r '.head.sha')"
+          current_title="$(printf '%s' "${pr_after_review}" | jq -r '.title')"
+          current_draft="$(printf '%s' "${pr_after_review}" | jq -r '.draft')"
+
+          if [[ "${current_state}" != "open" || "${current_author}" != "${trusted_author}" ]]; then
+            echo "PR state or author changed after review; refusing merge."
+            exit 1
+          fi
+          if [[ "${current_base}" != "${base_branch}" || "${current_head_repo}" != "${REPOSITORY}" ]]; then
+            echo "PR base or source repository changed after review; refusing merge."
+            exit 1
+          fi
+          if [[ "${current_head_ref}" != "${head_prefix}"* || "${current_title}" != "${title_prefix}"* ]]; then
+            echo "PR opt-in branch or title changed after review; refusing merge."
+            exit 1
+          fi
+          if [[ "${current_draft}" == "true" || "${current_head_sha}" != "${HEAD_SHA}" ]]; then
+            echo "PR became draft or head SHA changed after review; refusing merge."
+            exit 1
+          fi
+
+          reviews="$(gh api "repos/${REPOSITORY}/pulls/${pr_number}/reviews")"
+          approval_count="$(printf '%s' "${reviews}" | jq -r \
+            --arg sha "${HEAD_SHA}" \
+            '[.[] | select(.state == "APPROVED" and .commit_id == $sha)] | length')"
+          if [[ "${approval_count}" -lt 1 ]]; then
+            echo "No APPROVED review is attached to the tested head SHA; refusing merge."
+            exit 1
+          fi
+
+          gh pr merge "${pr_number}" \
+            --repo "${REPOSITORY}" \
+            --squash \
+            --match-head-commit "${HEAD_SHA}"
+
+          merged="false"
+          merge_commit_sha=""
+          for attempt in {1..12}; do
+            merged_pr="$(gh api "repos/${REPOSITORY}/pulls/${pr_number}")"
+            merged="$(printf '%s' "${merged_pr}" | jq -r '.merged')"
+            merge_commit_sha="$(printf '%s' "${merged_pr}" | jq -r '.merge_commit_sha // empty')"
+            if [[ "${merged}" == "true" && -n "${merge_commit_sha}" ]]; then
+              break
+            fi
+            echo "Waiting for verifiable merge completion (${attempt}/12)."
+            sleep 5
+          done
+          if [[ "${merged}" != "true" || -z "${merge_commit_sha}" ]]; then
+            echo "Merge command returned without a verifiable merged PR."
+            exit 1
+          fi
+          comparison="$(gh api "repos/${REPOSITORY}/compare/${merge_commit_sha}...${DEFAULT_BRANCH}")"
+          comparison_status="$(printf '%s' "${comparison}" | jq -r '.status')"
+          if [[ "${comparison_status}" != "identical" && "${comparison_status}" != "ahead" ]]; then
+            echo "Merge commit is not reachable from the default branch."
+            exit 1
+          fi
+          echo "Merged PR ${pr_number} at ${merge_commit_sha}."

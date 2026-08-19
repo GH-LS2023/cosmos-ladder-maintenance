@@ -31,6 +31,7 @@ from .runner import (
     run_cycle_from_files,
 )
 from .state_machine import apply_check
+from .version import __version__
 
 __all__ = [
     "CheckResult",
@@ -66,4 +67,5 @@ __all__ = [
     "RepairRequest",
     "build_repair_request",
     "execute_repair",
+    "__version__",
 ]

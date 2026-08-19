@@ -6,10 +6,12 @@ import json
 from .aggregation import ConsensusPolicy
 from .contracts import RepairPolicy
 from .runner import run_cycle_from_files
+from .version import __version__
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Run one read-only ladder health cycle")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("--config", required=True, help="Path to the probe JSON config")
     parser.add_argument("--state", required=True, help="Path to runtime state JSON")
     parser.add_argument("--journal", help="Path to the redacted append-only cycle JSONL")

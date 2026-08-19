@@ -4,10 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cosmos-ladder-maintenance"
-version = "5.0.0"
+version = "6.0.0"
 description = "Secret-free, evidence-first ladder maintenance controller"
 requires-python = ">=3.11"
 dependencies = []
+
+[project.urls]
+Repository = "https://github.com/GH-LS2023/cosmos-ladder-maintenance"
+Changelog = "https://github.com/GH-LS2023/cosmos-ladder-maintenance/blob/main/CHANGELOG.md"
 
 [project.scripts]
 cosmos-ladder-runner = "ladderctl.__main__:main"
