@@ -11,6 +11,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Run one read-only ladder health cycle")
     parser.add_argument("--config", required=True, help="Path to the probe JSON config")
     parser.add_argument("--state", required=True, help="Path to runtime state JSON")
+    parser.add_argument("--journal", help="Path to the redacted append-only cycle JSONL")
+    parser.add_argument("--lock-timeout-seconds", type=float, default=0)
+    parser.add_argument("--stale-lock-seconds", type=float, default=900)
     parser.add_argument("--failure-threshold", type=int, default=3)
     parser.add_argument("--recovery-threshold", type=int, default=2)
     parser.add_argument("--grace-period-seconds", type=int, default=120)
@@ -28,7 +31,14 @@ def main(argv=None) -> int:
         cooldown_seconds=args.cooldown_seconds,
         max_auto_repairs=args.max_auto_repairs,
     )
-    result = run_cycle_from_files(args.config, args.state, policy)
+    result = run_cycle_from_files(
+        args.config,
+        args.state,
+        policy,
+        journal_path=args.journal,
+        lock_timeout_seconds=args.lock_timeout_seconds,
+        stale_lock_seconds=args.stale_lock_seconds,
+    )
     print(json.dumps(result.to_dict(), ensure_ascii=False, sort_keys=True, indent=2))
     return 0
 

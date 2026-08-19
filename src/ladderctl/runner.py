@@ -8,10 +8,14 @@ that under an allowlist.
 
 import json
 import os
+import time
+import uuid
+from contextlib import contextmanager
 from dataclasses import dataclass, fields
+from dataclasses import replace as dataclass_replace
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable, Dict, Mapping, Optional, Sequence, Tuple, Union
+from typing import Callable, Dict, Iterator, Mapping, Optional, Sequence, Tuple, Union
 
 from .contracts import CheckResult, EventState, RepairPolicy, Transition
 from .probes import ProbeConfig, run_probe
@@ -22,6 +26,14 @@ from .state_machine import apply_check
 STATE_SCHEMA_VERSION = 1
 PathLike = Union[str, Path]
 ProbeFunction = Callable[..., CheckResult]
+
+
+class StateLockTimeout(RuntimeError):
+    """Raised when another cycle still owns the runtime-state lease."""
+
+
+class StateRecoveryError(ValueError):
+    """Raised when neither the primary state nor its verified backup is usable."""
 
 
 def utc_now() -> str:
@@ -36,6 +48,7 @@ class CycleResult:
     observations: Mapping[str, CheckResult]
     transitions: Mapping[str, Transition]
     states: Mapping[str, EventState]
+    state_recovered_from_backup: bool = False
 
     def to_dict(self) -> Dict:
         return {
@@ -47,6 +60,9 @@ class CycleResult:
             "transitions": {
                 target: transition.to_dict()
                 for target, transition in sorted(self.transitions.items())
+            },
+            "runtime": {
+                "state_recovered_from_backup": self.state_recovered_from_backup,
             },
         }
 
@@ -121,33 +137,172 @@ def decode_runtime_state(payload: Mapping) -> Dict[str, EventState]:
 
 
 class StateStore:
-    """Atomic JSON state store intended for a directory outside the Git checkout."""
+    """Durable JSON state store intended for a directory outside Git.
+
+    The primary file is atomically replaced, while the last valid primary is
+    retained as ``.bak``. A small exclusive lock file prevents overlapping
+    scheduler invocations from replaying the same state concurrently.
+    """
 
     def __init__(self, path: PathLike):
         self.path = Path(path)
+        self.backup_path = self.path.with_name(f"{self.path.name}.bak")
+        self.lock_path = self.path.with_name(f".{self.path.name}.lock")
+        self.recovered_from_backup = False
 
     def read(self) -> Dict[str, EventState]:
+        self.recovered_from_backup = False
         try:
-            payload = json.loads(self.path.read_text(encoding="utf-8"))
+            return self._read_validated(self.path)
         except FileNotFoundError:
-            return {}
+            if not self.backup_path.exists():
+                return {}
+            try:
+                recovered = self._read_validated(self.backup_path)
+            except (OSError, json.JSONDecodeError, ValueError, TypeError) as backup_error:
+                raise StateRecoveryError("verified runtime-state backup is unavailable") from backup_error
+            self.recovered_from_backup = True
+            return recovered
+        except (OSError, json.JSONDecodeError, ValueError, TypeError) as primary_error:
+            try:
+                recovered = self._read_validated(self.backup_path)
+            except (FileNotFoundError, OSError, json.JSONDecodeError, ValueError, TypeError) as backup_error:
+                raise StateRecoveryError(
+                    "runtime state and verified backup are unavailable"
+                ) from primary_error
+            self.recovered_from_backup = True
+            return recovered
+
+    @staticmethod
+    def _read_validated(path: Path) -> Dict[str, EventState]:
+        payload = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(payload, dict):
             raise ValueError("runtime state must be a JSON object")
         return decode_runtime_state(payload)
 
     def write(self, states: Mapping[str, EventState], updated_at: str) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = self.path.with_name(f".{self.path.name}.{os.getpid()}.tmp")
+        self._preserve_valid_primary()
+        self._atomic_write(self.path, encode_runtime_state(states, updated_at))
+
+    def _preserve_valid_primary(self) -> None:
         try:
-            temporary.write_text(
-                encode_runtime_state(states, updated_at),
-                encoding="utf-8",
-                newline="\n",
-            )
-            os.replace(temporary, self.path)
+            self._read_validated(self.path)
+            content = self.path.read_text(encoding="utf-8")
+        except (FileNotFoundError, OSError, json.JSONDecodeError, ValueError, TypeError):
+            return
+        self._atomic_write(self.backup_path, content)
+
+    @staticmethod
+    def _atomic_write(path: Path, content: str) -> None:
+        temporary = path.with_name(f".{path.name}.{os.getpid()}.{uuid.uuid4().hex}.tmp")
+        try:
+            with temporary.open("w", encoding="utf-8", newline="\n") as handle:
+                handle.write(content)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporary, path)
         finally:
             if temporary.exists():
                 temporary.unlink()
+
+    @contextmanager
+    def lease(
+        self,
+        *,
+        timeout_seconds: float = 0,
+        stale_after_seconds: float = 900,
+        poll_interval_seconds: float = 0.05,
+    ) -> Iterator[None]:
+        """Acquire an exclusive cycle lease and release only our own token."""
+
+        if timeout_seconds < 0:
+            raise ValueError("timeout_seconds must be non-negative")
+        if stale_after_seconds <= 0:
+            raise ValueError("stale_after_seconds must be positive")
+        if poll_interval_seconds <= 0:
+            raise ValueError("poll_interval_seconds must be positive")
+
+        self.lock_path.parent.mkdir(parents=True, exist_ok=True)
+        token = uuid.uuid4().hex
+        started = time.monotonic()
+        while True:
+            try:
+                descriptor = os.open(
+                    self.lock_path,
+                    os.O_CREAT | os.O_EXCL | os.O_WRONLY,
+                    0o600,
+                )
+            except FileExistsError:
+                if self._remove_stale_lock(stale_after_seconds):
+                    continue
+                if time.monotonic() - started >= timeout_seconds:
+                    raise StateLockTimeout("runtime state is locked by another cycle")
+                time.sleep(poll_interval_seconds)
+                continue
+
+            payload = json.dumps(
+                {
+                    "schema_version": 1,
+                    "token": token,
+                    "pid": os.getpid(),
+                    "acquired_at": utc_now(),
+                },
+                sort_keys=True,
+            ).encode("utf-8")
+            try:
+                os.write(descriptor, payload)
+                os.fsync(descriptor)
+            finally:
+                os.close(descriptor)
+            break
+
+        try:
+            yield
+        finally:
+            try:
+                payload = json.loads(self.lock_path.read_text(encoding="utf-8"))
+                if payload.get("token") == token:
+                    self.lock_path.unlink()
+            except (FileNotFoundError, OSError, json.JSONDecodeError, AttributeError):
+                pass
+
+    def _remove_stale_lock(self, stale_after_seconds: float) -> bool:
+        try:
+            age = time.time() - self.lock_path.stat().st_mtime
+        except FileNotFoundError:
+            return True
+        if age <= stale_after_seconds:
+            return False
+        try:
+            self.lock_path.unlink()
+            return True
+        except FileNotFoundError:
+            return True
+        except OSError:
+            return False
+
+
+class CycleJournal:
+    """Append-only, redacted JSONL audit journal for completed cycles."""
+
+    def __init__(self, path: PathLike):
+        self.path = Path(path)
+
+    def append(self, result: CycleResult) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        line = json.dumps(
+            redact_data(result.to_dict()),
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+        ) + "\n"
+        descriptor = os.open(self.path, os.O_APPEND | os.O_CREAT | os.O_WRONLY, 0o600)
+        try:
+            os.write(descriptor, line.encode("utf-8"))
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
 
 
 def run_cycle(
@@ -199,17 +354,31 @@ def run_cycle_from_files(
     *,
     probe_runner: ProbeFunction = run_probe,
     observed_at: Optional[str] = None,
+    journal_path: Optional[PathLike] = None,
+    lock_timeout_seconds: float = 0,
+    stale_lock_seconds: float = 900,
 ) -> CycleResult:
-    """Run one cycle from JSON config and atomically persist next state."""
+    """Run one leased cycle, durably persist state, and optionally journal it."""
 
     configs = load_probe_configs(config_path)
     store = StateStore(state_path)
-    result = run_cycle(
-        configs,
-        store.read(),
-        policy,
-        probe_runner=probe_runner,
-        observed_at=observed_at,
-    )
-    store.write(result.states, result.observed_at)
-    return result
+    with store.lease(
+        timeout_seconds=lock_timeout_seconds,
+        stale_after_seconds=stale_lock_seconds,
+    ):
+        previous_states = store.read()
+        result = run_cycle(
+            configs,
+            previous_states,
+            policy,
+            probe_runner=probe_runner,
+            observed_at=observed_at,
+        )
+        result = dataclass_replace(
+            result,
+            state_recovered_from_backup=store.recovered_from_backup,
+        )
+        store.write(result.states, result.observed_at)
+        if journal_path is not None:
+            CycleJournal(journal_path).append(result)
+        return result

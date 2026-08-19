@@ -13,7 +13,10 @@ from .repair import (
     execute_repair,
 )
 from .runner import (
+    CycleJournal,
     CycleResult,
+    StateLockTimeout,
+    StateRecoveryError,
     StateStore,
     decode_runtime_state,
     encode_runtime_state,
@@ -33,7 +36,10 @@ __all__ = [
     "ProbeConfig",
     "run_probe",
     "CycleResult",
+    "CycleJournal",
     "StateStore",
+    "StateLockTimeout",
+    "StateRecoveryError",
     "decode_runtime_state",
     "encode_runtime_state",
     "load_probe_configs",
